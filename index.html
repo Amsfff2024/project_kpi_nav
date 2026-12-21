@@ -1,0 +1,30 @@
+<!doctype html><html lang=id><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>RAN Control Center</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f7f7;color:#203735;font:15px/1.55 system-ui}main{width:min(960px,92%);margin:5vh auto}header,article,section{background:white;border:1px solid #dce6e6;padding:clamp(17px,3vw,32px);border-radius:16px;margin:12px 0}small,h2{color:#08786e;font-weight:700;letter-spacing:.07em}h1{font-size:clamp(25px,4vw,38px);letter-spacing:-.04em;margin:4px 0}h2{font-size:15px;margin-top:32px}form{display:flex;gap:14px;align-items:end;flex-wrap:wrap}label{flex:1;min-width:195px;font-weight:600}input,select,button,a{display:block;padding:13px;border-radius:9px;background:white;border:1px solid #bdd1ce;width:100%;font:inherit;margin-top:6px}button,a{width:auto;cursor:pointer;background:#00796f;color:white;font-weight:600;border:none;text-decoration:none}button:disabled{opacity:.55}a{display:inline-block;margin:10px 8px 0 0;padding:8px 12px;font-size:14px}a.xls{background:#e8f5f2;color:#00665c}p{color:#526968;margin:6px 0}b{font-size:19px}span{color:#af4c12;margin-left:12px}#msg{color:#a34612}article{overflow-wrap:anywhere}</style>
+<main><header><small>RAN INTELLIGENCE &nbsp; / &nbsp; V8.0 PILOT</small><h1>Web Control Center</h1><p>NAV dan alarm 15 hari · RAN Flash 7 hari</p></header>
+<section><form id=f><label>Site ID<input id=site required pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{2,39}" placeholder="Masukkan Site ID"></label><label>Laporan<select id=mode><option value=both>NAV + Alarm dan Flash</option><option value=nav>NAV + Alarm</option><option value=flash>RAN Flash</option></select></label><button id=go>Start Process →</button></form><p id=msg role=status></p></section>
+<h2>RIWAYAT PROSES</h2><p>Unduh hasil sebelum server restart. Riwayat tersedia maksimal 24 jam.</p><div id=list></div></main>
+<script>
+const $=s=>document.getElementById(s);
+let current=null;
+async function poll(){
+try{
+const res=await fetch('/jobs');if(!res.ok)throw Error();
+const data=await res.json();$('go').disabled=data.some(j=>!j.done);$('list').replaceChildren();
+if(!data.length)$('list').textContent='Belum ada pencarian.';
+for(const j of data){
+const box=document.createElement('article');$('list').append(box);
+function add(tag,txt){let e=document.createElement(tag);e.textContent=txt;box.append(e);return e}
+add('b',j.site);add('span',j.stage);add('p',new Date(j.created*1000).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB');
+for(const path of j.files){
+let [k,n]=path.split('/'),html=n.endsWith('.html'),url='/file/'+j.id+'/'+k+'/'+encodeURIComponent(n);
+let a=add('a',html?(k==='nav'?'Buka NAV + Alarm':'Buka RAN Flash'):n);a.href=url;a.target='_blank';a.rel='noopener';
+if(!html)a.className='xls';else{let link=add('a','Unduh HTML '+k.toUpperCase());link.href=url;link.download=n;link.className='xls'}
+if(html&&j.done&&current===j.id){current=null;location.assign(url)}
+}
+}
+}catch{$('msg').textContent='Koneksi terputus. Muat ulang untuk melihat hasil.'}}
+$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('msg').textContent='';
+try{const r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json','X-RAN':'1'},body:JSON.stringify({site:$('site').value,mode:$('mode').value})});
+if(!r.ok)throw Error(r.status===409?'Proses lain masih berjalan.':'Periksa Site ID dan kapasitas server.');current=(await r.json()).id;await poll()}catch(err){$('msg').textContent=err.message;$('go').disabled=false}};
+poll();setInterval(poll,4500)
+</script></html>
